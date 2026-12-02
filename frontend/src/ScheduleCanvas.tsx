@@ -7,6 +7,10 @@ import type { Edge, Node, NodeProps } from '@xyflow/react';
 import { CircleHelp, GitFork, ListTree } from 'lucide-react';
 import type { Run, RunNode, Schedule, Status, Task } from './api';
 import { elapsed, integer, statusText } from './format';
+import { readPreference, savePreference } from './preferences';
+
+type ScheduleView = 'topology' | 'timeline';
+const viewPreference = 'finbatch.schedule-view.v1';
 
 type TaskNode = Node<{
   task: Task;
@@ -177,18 +181,24 @@ function Timeline({ tasks, plan, run, inspect }: {
 }
 
 export function ScheduleCanvas({ tasks, plan, run, night }: { tasks: Task[]; plan?: Schedule; run?: Run; night: boolean }) {
-  const [view, setView] = useState<'topology' | 'timeline'>('topology');
+  const [view, setView] = useState<ScheduleView>(() => readPreference(viewPreference) === 'timeline' ? 'timeline' : 'topology');
   const [inspected, setInspected] = useState<string>();
   const selected = tasks.find((task) => task.id === inspected);
   const info = selected ? run?.nodes[selected.id] : undefined;
   const window = selected ? plan?.windows[selected.id] : undefined;
+
+  function changeView(next: ScheduleView) {
+    setView(next);
+    savePreference(viewPreference, next);
+  }
+
   return (
     <section className="panel canvas-panel" aria-labelledby="canvas-title">
       <header className="panel-header">
         <h2 id="canvas-title"><GitFork size={18} /> 调度画布</h2>
         <div className="view-switch" role="group" aria-label="可视化视图">
-          <button type="button" aria-pressed={view === 'topology'} onClick={() => setView('topology')}>拓扑</button>
-          <button type="button" aria-pressed={view === 'timeline'} onClick={() => setView('timeline')}>
+          <button type="button" aria-pressed={view === 'topology'} onClick={() => changeView('topology')}>拓扑</button>
+          <button type="button" aria-pressed={view === 'timeline'} onClick={() => changeView('timeline')}>
             <ListTree size={15} /> 甘特
           </button>
         </div>

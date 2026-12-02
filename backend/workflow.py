@@ -185,6 +185,8 @@ class Workflow:
             result = await asyncio.to_thread(self.repository.scan_high_risk)
             return f"命中 {result.matched_count} 笔高风险交易", result, batch.offset()
         if task.id == "T6":
+            # In the default graph T6 starts only after T4 and T5 succeed.
+            # Edited dependencies may allow it to archive a partial summary.
             risk = batch.risk_result
             risk_summary = f"扫描命中 {risk.matched_count} 笔" if risk else "本批次尚无扫描结果"
             liquidity_summary = batch.nodes["T5"].output or "本批次尚无流动性结果"

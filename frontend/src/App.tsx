@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import {
-  Activity, ArrowRight, BarChart3, ChevronDown, CircleAlert, CircleCheck, Moon, Play, Settings2, Sun, Workflow,
+  Activity, ArrowRight, BarChart3, CircleAlert, CircleCheck, Moon, Play, Settings2, Sun, Workflow,
 } from 'lucide-react';
 import { elapsed } from './format';
+import { savePreference } from './preferences';
 import { RiskPanel } from './RiskPanel';
 import { ScheduleCanvas } from './ScheduleCanvas';
+import { SelectField } from './SelectField';
 import { TaskEditor } from './TaskEditor';
 import { useWorkbench } from './useWorkbench';
 
 type Theme = 'day' | 'night';
+const workerOptions = ['1', '2', '3', '4', '5', '6'].map((value) => ({ value, label: value }));
+const noFailure = 'off';
 
 export function App() {
   const workbench = useWorkbench();
@@ -32,15 +36,13 @@ export function App() {
     ? { kind: 'warning', message: '状态连接中断，正在重试…' }
     : notice ?? (dirty && assessment ? { kind: 'warning', message: '配置已变更，画布显示上次结果。请重新评估。' } : undefined);
   const delta = run?.status === 'SUCCESS' ? run.elapsed_ms - run.plan.parallel_ms : null;
+  const night = theme === 'night';
 
-  function changeTheme(next: Theme) {
+  function toggleTheme() {
+    const next: Theme = night ? 'day' : 'night';
     document.documentElement.dataset.theme = next;
     setTheme(next);
-    try {
-      localStorage.setItem('finbatch.theme.v1', next);
-    } catch {
-      // The active page can still switch themes when storage is unavailable.
-    }
+    savePreference('finbatch.theme.v1', next);
   }
 
   return (
@@ -53,10 +55,10 @@ export function App() {
         </div>
         <div className="masthead-tools">
           <span className="environment"><i /> 本地模拟环境</span>
-          <div className="view-switch theme-switch" role="group" aria-label="界面主题">
-            <button type="button" aria-pressed={theme === 'day'} onClick={() => changeTheme('day')}><Sun size={16} /> 日间</button>
-            <button type="button" aria-pressed={theme === 'night'} onClick={() => changeTheme('night')}><Moon size={16} /> 夜间</button>
-          </div>
+          <button type="button" className="icon-button theme-button" aria-label="深色主题"
+            aria-pressed={night} title={night ? '切换为浅色主题' : '切换为深色主题'} onClick={toggleTheme}>
+            {night ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+          </button>
         </div>
       </header>
 
@@ -64,23 +66,15 @@ export function App() {
         <section className="panel control-rail" aria-labelledby="controls-title">
           <h2 id="controls-title">调度操作</h2>
           <div className="rail-settings">
-            <label className="control">
-              <span>并发上限</span>
-              <span className="select-shell">
-                <select value={workers} disabled={locked} onChange={(event) => workbench.changeWorkers(Number(event.target.value))}>
-                  {[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value}</option>)}
-                </select><ChevronDown size={14} aria-hidden="true" />
-              </span>
-            </label>
-            <label className="control">
-              <span>模拟失败</span>
-              <span className="select-shell">
-                <select value={failure} disabled={locked} aria-describedby="failure-hint" onChange={(event) => workbench.setFailure(event.target.value)}>
-                  <option value="">关闭</option>
-                  {tasks.map((task) => <option value={task.id} key={task.id}>{task.id} · {task.name}</option>)}
-                </select><ChevronDown size={14} aria-hidden="true" />
-              </span>
-            </label>
+            <SelectField id="max-workers" label="并发上限" value={String(workers)} options={workerOptions}
+              disabled={locked} onChange={(value) => workbench.changeWorkers(Number(value))} />
+            <SelectField id="failure-task" label="模拟失败" value={failure || noFailure}
+              options={[
+                { value: noFailure, label: '关闭' },
+                ...tasks.map((task) => ({ value: task.id, label: `${task.id} · ${task.name}` })),
+              ]}
+              descriptionId="failure-hint" disabled={locked}
+              onChange={(value) => workbench.setFailure(value === noFailure ? '' : value)} />
             <p className="control-hint" id="failure-hint">仅对下一次执行生效</p>
           </div>
           <div className="rail-actions">
@@ -128,7 +122,7 @@ export function App() {
             </div>
           </section>
 
-          <ScheduleCanvas tasks={displayTasks} plan={plan} run={run} night={theme === 'night'} />
+          <ScheduleCanvas tasks={displayTasks} plan={plan} run={run} night={night} />
           <RiskPanel tradeCount={workflow?.trade_count} run={run} />
         </div>
       </main>
