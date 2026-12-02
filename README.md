@@ -41,11 +41,11 @@ npm run build --prefix frontend
 并发上限支持 1–6。将并发设为 1 后评估，预计完工时间为 5,400 ms。模拟失败仅对下一次成功启动的批次生效，随后自动关闭。顶部图标按钮可切换主题，主题和拓扑／甘特视图在刷新后保留。T4 的演示规则是高风险账户且单笔金额至少 ¥50,000.00。默认数据命中 89 笔，合计 ¥9,058,961.04，明细按金额降序展示前 10 笔。
 
 <details>
-<summary>初版运行示例</summary>
+<summary>前端运行截图</summary>
 
-![成功执行及风控明细](docs/screenshots/success-gantt.png)
+![正常批次、甘特图与风控结果](docs/screenshots/success-gantt.jpg)
 
-![T3 失败与下游熔断](docs/screenshots/t3-failure-topology.png)
+![T3 模拟失败与下游熔断](docs/screenshots/t3-failure-topology.jpg)
 
 </details>
 
