@@ -50,7 +50,7 @@ export function useWorkbench() {
         setWorkflow(defaults);
         setTasks(initialTasks);
         setWorkers(initialWorkers);
-        setFailure(restored?.fail_task_id ?? '');
+        setFailure('');
         const plan = restored?.plan ?? await api.evaluate(initialTasks, initialWorkers, signal);
         if (!signal.aborted) {
           setAssessment({ tasks: initialTasks, workers: initialWorkers, plan });
@@ -124,6 +124,7 @@ export function useWorkbench() {
     setNotice(undefined);
     try {
       const snapshot = await api.start(tasks, workers, failure);
+      setFailure('');
       sessionStorage.setItem(savedRunKey, snapshot.id);
       setRun(snapshot);
     } catch (error) {

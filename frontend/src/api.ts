@@ -29,6 +29,7 @@ export type RunNode = {
   end_ms: number | null;
   elapsed_ms: number | null;
   skipped_at_ms: number | null;
+  failure_kind: 'SIMULATED' | 'EXECUTION' | null;
   reason: string | null;
   output: string | null;
 };

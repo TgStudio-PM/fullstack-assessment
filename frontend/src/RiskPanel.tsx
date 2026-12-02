@@ -5,8 +5,10 @@ import { integer, money } from './format';
 export function RiskPanel({ tradeCount, run }: { tradeCount?: number; run?: Run }) {
   const result = run?.risk_result;
   const riskTask = run?.nodes.T4;
+  const skipped = riskTask?.status === 'SKIPPED';
   const scanned = result?.scanned_count ?? tradeCount;
-  const empty = riskTask?.reason ?? (run?.status === 'RUNNING' ? '等待 T4 扫描完成。' : '启动执行后，T4 将扫描模拟交易流水。');
+  const empty = skipped ? `本批次已跳过扫描 · ${riskTask.reason}`
+    : riskTask?.reason ?? (run?.status === 'RUNNING' ? '等待 T4 扫描完成。' : '启动执行后，T4 将扫描模拟交易流水。');
   return (
     <section className="panel risk-panel" aria-labelledby="risk-title">
       <header className="panel-header">
@@ -16,7 +18,7 @@ export function RiskPanel({ tradeCount, run }: { tradeCount?: number; run?: Run 
       <div className="risk-body">
         <dl className="risk-metrics">
           <div>
-            <dt>{result ? '扫描交易' : '待扫描流水'}</dt>
+            <dt>{result ? '扫描交易' : skipped || riskTask?.status === 'FAILED' ? '可用流水' : '待扫描流水'}</dt>
             <dd>{scanned == null ? '—' : integer.format(scanned)}</dd>
           </div>
           <div>

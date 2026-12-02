@@ -30,6 +30,7 @@ SIMULATED_OUTPUTS = {
 }
 NodeStatus = Literal["PENDING", "RUNNING", "SUCCESS", "FAILED", "SKIPPED"]
 RunStatus = Literal["RUNNING", "SUCCESS", "FAILED"]
+FailureKind = Literal["SIMULATED", "EXECUTION"]
 logger = logging.getLogger(__name__)
 
 
@@ -47,6 +48,7 @@ class TaskRun:
     end_ms: int | None = None
     elapsed_ms: int | None = None
     skipped_at_ms: int | None = None
+    failure_kind: FailureKind | None = None
     reason: str | None = None
     output: str | None = None
 
@@ -159,12 +161,14 @@ class Workflow:
                     if self._finish_node(batch, task_id, worker):
                         succeeded.add(task_id)
                         continue
+                    failed = batch.nodes[task_id]
+                    failure_label = "模拟失败" if failed.failure_kind == "SIMULATED" else "执行异常"
                     for child in sorted(dag.descendants(task_id) & pending):
                         pending.remove(child)
                         skipped = batch.nodes[child]
                         skipped.status = "SKIPPED"
-                        skipped.skipped_at_ms = batch.nodes[task_id].end_ms
-                        skipped.reason = f"上游任务 {task_id} 失败"
+                        skipped.skipped_at_ms = failed.end_ms
+                        skipped.reason = f"上游任务 {task_id} {failure_label}"
             batch.status = "SUCCESS" if len(succeeded) == len(dag.tasks) else "FAILED"
             batch.elapsed_ms = batch.offset()
         finally:
@@ -181,6 +185,8 @@ class Workflow:
             result = await asyncio.to_thread(self.repository.scan_high_risk)
             return f"命中 {result.matched_count} 笔高风险交易", result, batch.offset()
         if task.id == "T6":
+            # In the default graph T6 starts only after T4 and T5 succeed.
+            # Edited dependencies may allow it to archive a partial summary.
             risk = batch.risk_result
             risk_summary = f"扫描命中 {risk.matched_count} 笔" if risk else "本批次尚无扫描结果"
             liquidity_summary = batch.nodes["T5"].output or "本批次尚无流动性结果"
@@ -193,9 +199,11 @@ class Workflow:
         try:
             output, risk, finished_at = worker.result()
         except SimulatedFailure as error:
+            state.failure_kind = "SIMULATED"
             state.reason = str(error)
         except Exception:
             logger.exception("Task %s failed in batch %s", task_id, batch.id)
+            state.failure_kind = "EXECUTION"
             state.reason = f"{task_id} 执行异常，请查看服务日志。"
         else:
             state.status = "SUCCESS"

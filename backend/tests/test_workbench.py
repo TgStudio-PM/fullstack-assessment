@@ -4,6 +4,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -177,6 +178,7 @@ class ApiTests(unittest.TestCase):
         state = self.finish(run_id)
         self.assertEqual(state["status"], "FAILED")
         self.assertIsNone(state["risk_result"])
+        self.assertEqual(state["nodes"]["T3"]["failure_kind"], "SIMULATED")
         self.assertEqual({key: node["status"] for key, node in state["nodes"].items()}, {
             "T1": "SUCCESS", "T2": "SUCCESS", "T3": "FAILED",
             "T4": "SKIPPED", "T5": "SKIPPED", "T6": "SKIPPED",
@@ -186,6 +188,7 @@ class ApiTests(unittest.TestCase):
             self.assertIsNone(node["start_ms"])
             self.assertIsNone(node["end_ms"])
             self.assertIsNotNone(node["skipped_at_ms"])
+            self.assertEqual(node["reason"], "上游任务 T3 模拟失败")
 
     def test_t5_failure_keeps_t4_result_and_does_not_finish_run_early(self):
         payload = self.payload(2, quick=True)
@@ -197,6 +200,18 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(state["nodes"]["T6"]["status"], "SKIPPED")
         self.assertLess(state["nodes"]["T5"]["end_ms"], state["nodes"]["T4"]["end_ms"])
         self.assertIsNotNone(state["risk_result"])
+
+    def test_actual_scan_error_is_reported_separately_from_simulated_failure(self):
+        with patch.object(TradeRepository, "scan_high_risk", side_effect=sqlite3.OperationalError("database unavailable")):
+            with self.assertLogs("backend.workflow", level="ERROR"):
+                state = self.finish(self.start(self.payload(2, quick=True)))
+
+        self.assertEqual(state["status"], "FAILED")
+        self.assertIsNone(state["fail_task_id"])
+        self.assertEqual(state["nodes"]["T4"]["failure_kind"], "EXECUTION")
+        self.assertEqual(state["nodes"]["T5"]["status"], "SUCCESS")
+        self.assertEqual(state["nodes"]["T6"]["status"], "SKIPPED")
+        self.assertEqual(state["nodes"]["T6"]["reason"], "上游任务 T4 执行异常")
 
 
 if __name__ == "__main__":
