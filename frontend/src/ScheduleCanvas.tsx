@@ -77,12 +77,12 @@ function layout(tasks: Task[]) {
   }
   return [...columns.entries()].flatMap(([column, peers]) => peers.map((task, row) => ({
     task,
-    position: { x: column * 315, y: (row - (peers.length - 1) / 2) * 120 },
+    position: { x: column * 287, y: (row - (peers.length - 1) / 2) * 120 },
   })));
 }
 
-function Topology({ tasks, plan, run, inspect }: {
-  tasks: Task[]; plan: Schedule; run?: Run; inspect: (id: string) => void;
+function Topology({ tasks, plan, run, inspect, night }: {
+  tasks: Task[]; plan: Schedule; run?: Run; inspect: (id: string) => void; night: boolean;
 }) {
   const placements = useMemo(() => layout(tasks), [tasks]);
   const path = plan.critical_path;
@@ -94,7 +94,7 @@ function Topology({ tasks, plan, run, inspect }: {
     const parentIndex = path.indexOf(parent);
     const critical = parentIndex >= 0 && path[parentIndex + 1] === task.id;
     const status = run?.nodes[task.id]?.status;
-    const color = status === 'SKIPPED' ? '#8494a9' : critical ? '#51d7d7' : '#6d829d';
+    const color = status === 'SKIPPED' ? 'var(--graph-skipped)' : critical ? 'var(--accent)' : 'var(--graph-edge)';
     return {
       id: `${parent}-${task.id}`, source: parent, target: task.id, focusable: false,
       type: 'smoothstep',
@@ -110,11 +110,11 @@ function Topology({ tasks, plan, run, inspect }: {
     <div className="chart-scroll" aria-label="拓扑视图">
       <div className="topology">
         <ReactFlow key={layoutKey} nodes={nodes} edges={edges} nodeTypes={nodeTypes}
-          colorMode="dark" minZoom={0.2} maxZoom={2}
+          colorMode={night ? 'dark' : 'light'} minZoom={0.2} maxZoom={2}
           nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
           zoomOnScroll={false} panOnDrag={true} selectionOnDrag={false}
           aria-label="调度依赖拓扑">
-          <Background variant={BackgroundVariant.Dots} gap={15} size={1} color="#31465b" />
+          <Background variant={BackgroundVariant.Lines} gap={16} color="var(--graph-grid)" />
           <FitOnResize />
         </ReactFlow>
       </div>
@@ -176,7 +176,7 @@ function Timeline({ tasks, plan, run, inspect }: {
   );
 }
 
-export function ScheduleCanvas({ tasks, plan, run }: { tasks: Task[]; plan?: Schedule; run?: Run }) {
+export function ScheduleCanvas({ tasks, plan, run, night }: { tasks: Task[]; plan?: Schedule; run?: Run; night: boolean }) {
   const [view, setView] = useState<'topology' | 'timeline'>('topology');
   const [inspected, setInspected] = useState<string>();
   const selected = tasks.find((task) => task.id === inspected);
@@ -194,7 +194,7 @@ export function ScheduleCanvas({ tasks, plan, run }: { tasks: Task[]; plan?: Sch
         </div>
       </header>
       {!plan ? <div className="chart-placeholder">完成调度评估后显示任务排期。</div>
-        : view === 'topology' ? <Topology tasks={tasks} plan={plan} run={run} inspect={setInspected} />
+        : view === 'topology' ? <Topology tasks={tasks} plan={plan} run={run} inspect={setInspected} night={night} />
           : <Timeline tasks={tasks} plan={plan} run={run} inspect={setInspected} />}
       <div className="canvas-foot">
         {selected && window ? (
