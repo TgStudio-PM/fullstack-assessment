@@ -4,7 +4,9 @@
 
 ## 本地启动
 
-需要 Python 3.12 或 3.13、Node.js 20.19+ 或 22.12+。以下命令从仓库根目录运行，首次启动会自动创建 SQLite 并生成 2,000 条模拟流水。前端资源与 API 由同一个本地服务提供。
+需要 Python 3.12 或 3.13、Node.js 20.19+（20.x）或 22.12+。在仓库根目录执行 `python review.py`（macOS / Linux 用 `python3 review.py`），脚本会并行准备前后端，再启动一个本地服务。打开 [工作台](http://127.0.0.1:8000/) 或 [API 文档](http://127.0.0.1:8000/docs)。首次启动会自动创建 SQLite 并生成 2,000 条模拟流水。端口已占用时可加 `--port 8001` 并打开对应地址。
+
+### 手动启动
 
 **Windows PowerShell**
 
@@ -26,7 +28,7 @@ npm run build --prefix frontend
 .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-启动后打开 [工作台](http://127.0.0.1:8000/) 或 [API 文档](http://127.0.0.1:8000/docs)。下一次启动可直接运行最后一条命令。若 8000 已占用，请改用其他本地端口并打开相应地址。开发前端可另开终端运行 `npm run dev --prefix frontend` 并使用 Vite 输出的地址，开发代理转发到 8000 端口。
+下一次启动可直接运行最后一条命令。开发前端可另开终端运行 `npm run dev --prefix frontend` 并使用 Vite 输出的地址，开发代理转发到 8000 端口。
 
 ## 三条评审路径
 
