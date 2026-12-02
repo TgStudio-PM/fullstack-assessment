@@ -78,7 +78,7 @@ svg { flex: none; vertical-align: middle; }
 .button.primary:hover:not(:disabled) { background: #8beced; border-color: #8beced; }
 .feedback, .run-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.5; }
 .feedback.error, .run-state.failed { color: var(--red); }
-.feedback.warning, .run-state.running { color: var(--amber); }
+.feedback.warning, .run-state.running, .run-state.simulated { color: var(--amber); }
 .feedback.success, .run-state.success { color: var(--green); }
 .run-state { margin-right: 4px; white-space: nowrap; }
 

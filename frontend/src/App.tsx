@@ -15,7 +15,16 @@ export function App() {
   const plan = run?.plan ?? assessment?.plan;
   const displayTasks = run?.tasks ?? assessment?.tasks ?? [];
   const finished = run && run.status !== 'RUNNING';
-  const runStatus = run?.status === 'FAILED' ? '批次有失败' : run?.status === 'SUCCESS' ? '批次成功' : '批次运行中';
+  const failures = Object.entries(run?.nodes ?? {}).filter(([, node]) => node.status === 'FAILED');
+  const failed = failures.find(([, node]) => node.failure_kind === 'EXECUTION') ?? failures[0];
+  const simulated = failed?.[1].failure_kind === 'SIMULATED';
+  let runStatus = '批次运行中';
+  if (run?.status === 'SUCCESS') runStatus = '批次成功';
+  if (run?.status === 'FAILED') {
+    const label = simulated ? '模拟失败已触发' : '批次执行异常';
+    runStatus = failed ? `${label} · ${failed[0]}` : label;
+  }
+  const runTone = simulated ? 'simulated' : run?.status.toLowerCase();
   const feedback = workbench.connectionLost
     ? { kind: 'warning', message: '状态连接中断，正在重试…' }
     : notice ?? (dirty && assessment ? { kind: 'warning', message: '配置已变更，画布显示上次结果。请重新评估。' } : undefined);
@@ -60,13 +69,13 @@ export function App() {
             {feedback ? <span className={`feedback ${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>
               {feedback.kind === 'success' ? <CircleCheck size={15} /> : <CircleAlert size={15} />}
               {feedback.message}
-            </span> : run ? <span className={`run-state ${run.status.toLowerCase()}`} role="status"><i /> {runStatus}</span> : null}
+            </span> : run ? <span className={`run-state ${runTone}`} role="status"><i /> {runStatus}</span> : null}
             {!workflow && busy === undefined && <button type="button" className="button subtle" onClick={workbench.retry}>重新连接</button>}
             <button type="button" className="button secondary" disabled={locked || !workflow} onClick={() => void workbench.evaluate()}>
               <BarChart3 size={16} /> {busy === 'evaluate' ? '评估中' : '调度评估'}
             </button>
             <button type="button" className="button primary" disabled={locked || dirty} onClick={() => void workbench.start()}>
-              <Play size={15} fill="currentColor" /> {busy === 'start' ? '正在启动' : run?.status === 'RUNNING' ? '执行中' : '启动执行'}
+              <Play size={15} fill="currentColor" /> {busy === 'start' ? '正在启动' : run?.status === 'RUNNING' ? '执行中' : failure ? `启动执行（模拟 ${failure} 失败）` : '启动执行'}
             </button>
           </div>
         </section>
